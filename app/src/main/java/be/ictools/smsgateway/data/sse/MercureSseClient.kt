@@ -8,6 +8,7 @@ import android.net.NetworkRequest
 import android.util.Log
 import be.ictools.smsgateway.data.auth.AuthRepository
 import be.ictools.smsgateway.data.auth.SessionStore
+import be.ictools.smsgateway.data.auth.mercureSubscription
 import be.ictools.smsgateway.data.repository.MessageRepository
 import be.ictools.smsgateway.domain.SseState
 import java.util.concurrent.atomic.AtomicBoolean
@@ -136,10 +137,11 @@ class MercureSseClient(
 
     private suspend fun openConnection(config: be.ictools.smsgateway.data.auth.ServerConfig): Outcome {
         val deferred = CompletableDeferred<Outcome>()
-        val url = config.baseUrl.trimEnd('/') + "/.well-known/mercure?topic=sms/outgoing"
+        val subscription = runCatching { mercureSubscription(config) }
+            .getOrElse { return Outcome.Error(it.message ?: "Invalid Mercure URL") }
         val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer ${config.jwt}")
+            .url(subscription.url)
+            .header("Authorization", subscription.authorization)
             .header("Accept", "text/event-stream")
             .build()
 
@@ -157,6 +159,7 @@ class MercureSseClient(
                             ?.takeIf { it.isNotBlank() }
                             ?: return@runCatching
                         repository.processOutgoingUlid(ulid)
+                            .onFailure { Log.e(TAG, "Outgoing SMS $ulid not processed", it) }
                     }.onFailure { Log.e(TAG, "Event handling failed", it) }
                 }
             }
