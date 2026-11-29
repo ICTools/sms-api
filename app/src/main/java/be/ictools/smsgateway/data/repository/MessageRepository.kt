@@ -174,8 +174,7 @@ class MessageRepository(
                     syncStatus = "pending_status",
                 ),
             )
-            val stored = database.messageDao().getById(messageId)
-            if (stored != null) queueStatusUpdate(stored, "accepted")
+            // No "accepted" status: the server only knows pending/sent/delivered/failed.
             smsGateway.sendText(messageId, remote.phoneNumber, remote.body)
         }
     }
@@ -188,10 +187,9 @@ class MessageRepository(
             errorMessage = error,
         )
         database.messageDao().update(updated)
+        // A message with a ulid came from the server, which already stores it: only its
+        // status goes back (POST /outgoing-sms would record a second copy).
         if (updated.ulid != null) {
-            if (success && message.smsStatus != "sent" && message.smsStatus != "delivered") {
-                queueOutgoingMessage(updated)
-            }
             queueStatusUpdate(updated, if (success) "sent" else "failed")
         }
     }
@@ -266,30 +264,11 @@ class MessageRepository(
                 payload = json.encodeToString(
                     MessageStatusRequest(
                         status = status,
+                        timestamp = Instant.now().toString(),
                         deviceMessageId = message.deviceMessageId,
                         sentAt = Instant.now().toString(),
                         deliveredAt = if (status == "delivered") Instant.now().toString() else null,
                         errorMessage = message.errorMessage,
-                    ),
-                ),
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
-        enqueueSync()
-    }
-
-    private suspend fun queueOutgoingMessage(message: MessageEntity) {
-        database.pendingActionDao().insert(
-            PendingActionEntity(
-                type = "push_outgoing",
-                messageId = message.id,
-                ulid = message.ulid,
-                payload = json.encodeToString(
-                    OutgoingMessageRequest(
-                        phoneNumber = message.address,
-                        body = message.body,
-                        createdAt = Instant.ofEpochMilli(message.timestamp).toString(),
-                        deviceMessageId = message.deviceMessageId ?: message.id,
                     ),
                 ),
                 createdAt = System.currentTimeMillis(),

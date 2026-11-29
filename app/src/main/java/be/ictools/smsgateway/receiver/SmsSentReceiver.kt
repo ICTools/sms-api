@@ -14,8 +14,10 @@ class SmsSentReceiver : BroadcastReceiver() {
         val app = context.applicationContext as SmsGatewayApp
         val messageId = intent.getLongExtra(DeviceSmsGateway.EXTRA_MESSAGE_ID, -1L)
         if (messageId < 0) return
-        val pendingResult = goAsync()
+        // Read before goAsync(): it detaches the result, getResultCode() then returns 0
+        // (RESULT_CANCELED) and every SMS would be reported as failed.
         val resultCode = this.resultCode
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 app.appContainer.repository.onSmsSent(

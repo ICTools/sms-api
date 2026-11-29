@@ -41,11 +41,22 @@ X-Api-Secret: <api_secret>
   "expires_in": 3600,
   "expires_at": 1234567890,
   "type": "api_key",
-  "scope": "..."
+  "scope": "sms_gateway",
+  "mercure": {
+    "token": "...jwt abonné Mercure...",
+    "url": "https://<hôte public>/.well-known/mercure",
+    "topic": "sms/outgoing"
+  }
 }
 ```
 
-L'application n'utilise que `token`. Les autres champs peuvent être ignorés côté mobile.
+L'application utilise `token` (JWT de l'API, pour `/api/mobile/...`) et le bloc `mercure`
+(abonnement SSE). Les autres champs sont ignorés côté mobile.
+
+Le hub Mercure ne vérifie que ses propres jetons (signés avec sa clé, claim
+`mercure.subscribe`) : le JWT de l'API y est refusé en `401`. L'app s'abonne donc avec
+`mercure.token` sur `mercure.url` et `mercure.topic`. Sans bloc `mercure`, elle retombe sur
+le JWT de l'API, `<Base URL>/.well-known/mercure` et le topic `sms/outgoing`.
 
 ### Appels suivants
 
@@ -160,8 +171,8 @@ Exemple de réponse attendue :
 
 1. L'utilisateur saisit `Base URL`, `API key` et `API secret`.
 2. L'app appelle `POST /api/authentication_token`.
-3. Le serveur retourne un JWT.
-4. L'app ouvre ensuite la connexion Mercure avec ce JWT.
+3. Le serveur retourne le JWT de l'API et un jeton abonné Mercure (bloc `mercure`).
+4. L'app ouvre ensuite la connexion Mercure avec le jeton Mercure.
 
 ### 2. SMS sortant piloté par le serveur
 

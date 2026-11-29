@@ -84,15 +84,6 @@ class GatewayApi(
         }
     }
 
-    fun buildMercureUrl(): HttpUrl? {
-        val config = sessionStore.read()
-        return config.baseUrl.toHttpUrlOrNull()
-            ?.newBuilder()
-            ?.addPathSegments(".well-known/mercure")
-            ?.addQueryParameter("topic", "sms/outgoing")
-            ?.build()
-    }
-
     private suspend fun <T> withAuthorizedCall(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
         authRepository.ensureJwt().getOrElse { return@withContext Result.failure(it) }
         runCatching { block() }.recoverCatching { error ->

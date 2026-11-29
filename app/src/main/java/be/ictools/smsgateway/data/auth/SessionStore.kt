@@ -11,6 +11,9 @@ data class ServerConfig(
     val apiKey: String = "",
     val apiSecret: String = "",
     val jwt: String = "",
+    val mercureToken: String? = null,
+    val mercureUrl: String? = null,
+    val mercureTopic: String? = null,
 ) {
     val isComplete: Boolean get() = baseUrl.isNotBlank() && apiKey.isNotBlank() && apiSecret.isNotBlank()
 
@@ -51,6 +54,9 @@ class SessionStore(context: Context) {
         apiKey = prefs.getString(KEY_API_KEY, "").orEmpty(),
         apiSecret = prefs.getString(KEY_API_SECRET, "").orEmpty(),
         jwt = prefs.getString(KEY_JWT, "").orEmpty(),
+        mercureToken = prefs.getString(KEY_MERCURE_TOKEN, null),
+        mercureUrl = prefs.getString(KEY_MERCURE_URL, null),
+        mercureTopic = prefs.getString(KEY_MERCURE_TOPIC, null),
     )
 
     fun isConfigured(): Boolean = read().isComplete
@@ -64,6 +70,9 @@ class SessionStore(context: Context) {
             remove(KEY_API_KEY)
             remove(KEY_API_SECRET)
             remove(KEY_JWT)
+            remove(KEY_MERCURE_TOKEN)
+            remove(KEY_MERCURE_URL)
+            remove(KEY_MERCURE_TOPIC)
         }
     }
 
@@ -79,12 +88,22 @@ class SessionStore(context: Context) {
         prefs.edit { putString(KEY_API_SECRET, apiSecret.trim()) }
     }
 
-    fun saveJwt(jwt: String) {
-        prefs.edit { putString(KEY_JWT, jwt.trim()) }
+    fun saveTokens(tokens: AuthTokens) {
+        prefs.edit {
+            putString(KEY_JWT, tokens.jwt.trim())
+            putString(KEY_MERCURE_TOKEN, tokens.mercureToken?.trim())
+            putString(KEY_MERCURE_URL, tokens.mercureUrl?.trim())
+            putString(KEY_MERCURE_TOPIC, tokens.mercureTopic?.trim())
+        }
     }
 
     fun clearJwt() {
-        prefs.edit { remove(KEY_JWT) }
+        prefs.edit {
+            remove(KEY_JWT)
+            remove(KEY_MERCURE_TOKEN)
+            remove(KEY_MERCURE_URL)
+            remove(KEY_MERCURE_TOPIC)
+        }
     }
 
     companion object {
@@ -92,5 +111,8 @@ class SessionStore(context: Context) {
         private const val KEY_API_KEY = "api_key"
         private const val KEY_API_SECRET = "api_secret"
         private const val KEY_JWT = "jwt"
+        private const val KEY_MERCURE_TOKEN = "mercure_token"
+        private const val KEY_MERCURE_URL = "mercure_url"
+        private const val KEY_MERCURE_TOPIC = "mercure_topic"
     }
 }

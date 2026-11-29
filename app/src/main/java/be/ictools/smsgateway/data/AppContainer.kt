@@ -55,13 +55,24 @@ class AppContainer(context: Context) {
         database = database,
         smsGateway = smsGateway,
     )
+    // A long-lived SSE stream: no call timeout, and a read timeout above the Mercure
+    // heartbeat (40 s by default), otherwise an idle stream is cut and reconnected.
+    private val sseHttpClient = baseClient.newBuilder()
+        .readTimeout(SSE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .build()
+
     val sseClient = MercureSseClient(
         context = appContext,
-        okHttpClient = baseClient,
+        okHttpClient = sseHttpClient,
         sessionStore = sessionStore,
         authRepository = authRepository,
         repository = repository,
     )
     val heartbeatReporter = HeartbeatReporter(appContext, api, sessionStore)
     val syncScheduler = SyncScheduler(WorkManager.getInstance(appContext))
+
+    private companion object {
+        const val SSE_READ_TIMEOUT_SECONDS = 90L
+    }
 }
